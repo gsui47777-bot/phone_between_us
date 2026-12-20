@@ -1,0 +1,1135 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>手機空間・搭建</title><meta name="robots" content="noindex"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<meta data-k name="claude:search" content="一個仿 iPhone 的個人手機空間頁面。鎖定畫面可自訂句子與雙頭像戀愛擺件，主畫面的 APP 圖示與貼圖可拖曳到任意格子並留空白，可換背景、字體與顏色，所有照片位置都能調整顯示範圍。內有個人檔案、日記、清單、多相簿、情侶天數與時鐘。擁有者進入編輯模式修改，訪客只能瀏覽與點擊，並可匯出成能放到 GitHub 的展示網頁。">
+<meta data-k name="claude:viewport-fit-sides" content="cover">
+<style data-k>
+/* Layout: a phone-shaped stage, centered, with an owner toolbar above it. Page tokens style the area around the phone and app screens; the home screen is a 4x7 snap grid. */
+:root{--bg:#e8ebf0;--fg:#161a20;--muted:#667080;--surface:#ffffff;--surface2:#f2f4f7;--line:#dde1e7;--accent:#2f6df6;--danger:#d3423a;--font:-apple-system,"SF Pro Text","PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d0f12;--fg:#eceef2;--muted:#9aa2af;--surface:#1a1d22;--surface2:#242830;--line:#2c3139;--accent:#6e9cff;--danger:#ff7468;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0d0f12;--fg:#eceef2;--muted:#9aa2af;--surface:#1a1d22;--surface2:#242830;--line:#2c3139;--accent:#6e9cff;--danger:#ff7468;color-scheme:dark}
+html,body{height:100%}
+body{margin:0;box-sizing:border-box;background:var(--bg);color:var(--fg);font-family:var(--font);font-size:15px;padding-block:0;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));-webkit-tap-highlight-color:transparent}
+*{box-sizing:border-box}
+button{font-family:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#app{height:100%;font-family:var(--font)}
+.stage{height:100%;display:flex;flex-direction:column;align-items:center;gap:10px;padding-block:12px}
+.bar{width:100%;max-width:392px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:38px}
+.note{flex:1;min-width:120px;font-size:13px;color:var(--muted)}
+.btn{font-size:14px;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:12px;padding:8px 13px;cursor:pointer}
+.btn.pri{background:var(--accent);color:#fff;border-color:transparent}
+.btn.danger{color:var(--danger)}
+.btn.block{width:100%;margin-top:6px}
+.btn[hidden]{display:none}
+.hint{font-size:13px;color:var(--muted);line-height:1.6;margin:0 0 8px}
+.phone{flex:1;min-height:0;width:100%;max-width:392px;max-height:850px;background:#000;border-radius:48px;padding:10px;outline:1px solid var(--line)}
+.screen{position:relative;width:100%;height:100%;border-radius:38px;overflow:hidden;background:#111;isolation:isolate;--st:#fff;--ind:#fff}
+.home,.lock{--ink:#fff;--ink2:rgba(255,255,255,.78);--glass:rgba(255,255,255,.22)}
+.home,.lock,.appview{position:absolute;inset:0}
+.home{padding:52px 14px 100px;overflow:auto;color:var(--ink);z-index:1}
+.boardwrap{container-type:inline-size}
+.board{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(7,calc(100cqw / 4 * 1.05))}
+.cell{border:1px dashed color-mix(in srgb,var(--ink) 35%,transparent);border-radius:12px;margin:3px;pointer-events:none}
+.it{position:relative;z-index:2;display:flex;align-items:center;justify-content:center;min-width:0;min-height:0}
+.it.sticker{z-index:1}
+.editing .it{cursor:grab;touch-action:none;outline:1px dashed color-mix(in srgb,var(--ink) 45%,transparent);outline-offset:-2px;border-radius:12px;user-select:none;-webkit-user-select:none}
+.it.drag{z-index:20;opacity:.85;cursor:grabbing}
+.it img{width:100%;height:100%;object-fit:contain;pointer-events:none;-webkit-user-drag:none;display:block}
+.wgbtn{border:0;background:none;padding:0;margin:0;width:100%;height:100%;display:block;cursor:pointer;color:inherit;text-align:inherit}
+.wgslot{width:100%;height:100%;padding:3px}
+.lock{z-index:20;color:var(--ink);transition:transform .5s cubic-bezier(.2,.8,.2,1);touch-action:none;display:flex;flex-direction:column;align-items:center;padding:78px 24px 46px;text-align:center}
+.lock.gone{transform:translateY(-104%);pointer-events:none}
+.lkdate{font-size:18px;font-weight:600;color:var(--ink2)}
+.lktime{font-size:88px;font-weight:600;line-height:1.05;letter-spacing:-2px;font-variant-numeric:tabular-nums}
+.lktext{margin-top:14px;width:100%;max-width:92%;white-space:pre-wrap;color:var(--ink2);overflow-wrap:anywhere;line-height:1.45}
+.couple{margin-top:26px;display:flex;flex-direction:column;align-items:center;gap:10px;color:var(--ink);background:none;border:0;padding:0;font:inherit}
+button.couple{cursor:pointer}
+.cdays{font-size:13px;font-weight:600;padding:3px 12px;border-radius:999px;background:var(--glass)}
+.cpair{display:flex;align-items:center;gap:12px}
+.cav{width:68px;height:68px;border-radius:50%;border:2px solid var(--ink);background:var(--glass) center/cover no-repeat;display:grid;place-items:center;overflow:hidden;flex:none}
+.cav svg{width:30px;height:30px}
+.carrow{width:46px;height:16px;flex:none}
+.clabel{font-size:15px;font-weight:600;overflow-wrap:anywhere}
+.unlock{margin-top:auto;border:0;background:var(--glass);color:var(--ink);border-radius:999px;padding:9px 22px;font-size:14px;cursor:pointer;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.status{position:absolute;top:0;left:0;right:0;height:46px;z-index:30;display:flex;justify-content:space-between;align-items:center;padding:6px 28px 0;font-weight:600;font-size:15px;color:var(--st);pointer-events:none;font-variant-numeric:tabular-nums}
+.status::before{content:"";position:absolute;left:50%;top:11px;width:92px;height:26px;margin-left:-46px;border-radius:14px;background:#000}
+.sicons{display:flex;gap:5px;align-items:center}
+.indicator{position:absolute;bottom:4px;left:50%;margin-left:-70px;width:140px;height:24px;border:0;background:none;z-index:40;cursor:pointer}
+.indicator::after{content:"";position:absolute;left:3px;right:3px;top:10px;height:5px;border-radius:3px;background:var(--ind)}
+.indicator[hidden]{display:none}
+.tile{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:0;color:var(--ink);cursor:pointer;min-width:0;max-width:100%}
+.lbl{font-size:11.5px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ico{width:60px;height:60px;border-radius:14px;display:grid;place-items:center;color:#fff;background-size:cover;background-position:center;box-shadow:0 1px 3px rgba(0,0,0,.18);flex:none}
+.ico svg{width:32px;height:32px}
+.editing .tile .ico{animation:wig .3s ease-in-out infinite}
+@keyframes wig{0%,100%{transform:rotate(-1.5deg)}50%{transform:rotate(1.5deg)}}
+.dock{position:absolute;left:12px;right:12px;bottom:28px;z-index:2;display:flex;justify-content:center;gap:18px;padding:12px;border-radius:30px;background:var(--glass);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);color:var(--ink)}
+.dock:empty{display:none}
+.appview{z-index:15;background:var(--surface);color:var(--fg);overflow:auto;padding:52px 20px 44px;transform:translateY(100%) scale(.94);opacity:0;pointer-events:none;transition:transform .42s cubic-bezier(.2,.8,.2,1),opacity .25s}
+.appview.open{transform:none;opacity:1;pointer-events:auto}
+.apphead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px}
+.apphead h2{margin:0;font-size:17px;font-weight:650;min-width:0;overflow-wrap:anywhere;text-align:center}
+.apphead .btn{padding:6px 12px;flex:none}
+.hero{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:8px 0 16px}
+.avatar{width:96px;height:96px;border-radius:50%;background:var(--surface2) center/cover;display:grid;place-items:center;color:var(--muted);border:1px solid var(--line)}
+.avatar svg{width:44px;height:44px}
+.hero h1,.nh{margin:6px 0 0;font-size:24px;font-weight:700;overflow-wrap:anywhere}
+.tag{margin:0;color:var(--muted);overflow-wrap:anywhere}
+.rows{margin:6px 0 16px;padding:0;background:var(--surface2);border-radius:16px}
+.rows>div{display:flex;justify-content:space-between;gap:14px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.rows>div:last-child{border-bottom:0}
+.rows dt{color:var(--muted);flex:none}
+.rows dd{margin:0;text-align:right;overflow-wrap:anywhere;min-width:0}
+.bio{white-space:pre-wrap;line-height:1.7;margin:0;overflow-wrap:anywhere}
+.cover{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:16px;display:block;margin-bottom:14px;background:var(--surface2)}
+.meta{color:var(--muted);font-size:13px;margin:4px 0 14px}
+.lst{list-style:none;margin:10px 0 0;padding:0;background:var(--surface2);border-radius:16px}
+.lst li{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-bottom:1px solid var(--line)}
+.lst li:last-child{border-bottom:0}
+.lst .mk{flex:none;width:22px;height:22px;display:grid;place-items:center;color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}
+.lst.check .mk::before{content:"";width:18px;height:18px;border:1.8px solid var(--muted);border-radius:6px}
+.lst.dot .mk::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--muted)}
+.lst b{font-weight:600;overflow-wrap:anywhere}
+.lst small{display:block;color:var(--muted);margin-top:2px;overflow-wrap:anywhere}
+.fld{display:flex;flex-direction:column;gap:6px;margin:0 0 14px;min-width:0}
+.fld>span{font-size:12px;color:var(--muted)}
+.fld input,.fld textarea,.fld select{font:inherit;font-size:16px;color:var(--fg);background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;width:100%;min-width:0}
+.fld input.clr{padding:3px;height:42px}
+.fld input[type=range]{padding:0;accent-color:var(--accent)}
+.fld textarea{min-height:110px;resize:vertical}
+.rowedit{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:6px;margin-bottom:8px}
+.rowedit input{font:inherit;font-size:16px;color:var(--fg);background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:9px 10px;min-width:0;width:100%}
+.x{border:0;background:var(--surface2);color:var(--muted);border-radius:12px;width:38px;cursor:pointer;font-size:18px}
+.dcard{position:relative;overflow:hidden;border-radius:24px;color:var(--dink);text-align:center;background:linear-gradient(150deg,color-mix(in srgb,var(--dbase) 62%,#fff),var(--dbase))}
+.dbg{position:absolute;inset:0;background-size:cover;background-position:center}
+.dcin{position:relative;padding:22px 20px}
+.dcard.hasbg .dcin{text-shadow:0 1px 8px rgba(0,0,0,.28)}
+.dcard.sm{height:100%;display:flex;align-items:center;justify-content:center}
+.dcard.sm .dcin{padding:10px 14px;width:100%}
+.dtitle{font-size:15px;font-weight:600;opacity:.92;overflow-wrap:anywhere}
+.dnum{display:flex;justify-content:center;align-items:baseline;gap:8px;margin:6px 0}
+.dnum b{font-size:68px;line-height:1.05;font-weight:700;font-variant-numeric:tabular-nums}
+.dnum small{font-size:18px;font-weight:600}
+.dsub{font-size:13px;opacity:.92;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+.dcard.sm .dnum b{font-size:44px}
+.dcard.sm .dnum{margin:2px 0}
+.it[data-h="1"] .dcard.sm .dnum b{font-size:28px}
+.it[data-h="1"] .dcard.sm .dsub{display:none}
+.dlist{margin:14px 0;background:var(--surface2);border-radius:16px}
+.dlist>div{display:flex;justify-content:space-between;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.dlist>div:last-child{border-bottom:0}
+.dlist span{color:var(--muted);flex:none}
+.dlist b{font-weight:600;text-align:right;min-width:0}
+.clockwrap{display:flex;flex-direction:column;align-items:center;gap:8px;padding-top:8px}
+.clockwrap svg{width:min(240px,100%);height:auto}
+.cf{fill:var(--surface2);stroke:var(--line);stroke-width:2}
+.tk{stroke:var(--muted);stroke-width:2;stroke-linecap:round}
+.hh,.hm{stroke:var(--fg);stroke-linecap:round}
+.hh{stroke-width:6}.hm{stroke-width:4}
+.hs{stroke:#f0457a;stroke-width:2;stroke-linecap:round}
+.hc{fill:var(--fg)}
+.dg{font-size:44px;font-weight:600;font-variant-numeric:tabular-nums}
+.dd{color:var(--muted)}
+.cap{margin:6px 0 0;color:var(--muted);font-size:13px;text-align:center;overflow-wrap:anywhere}
+.agrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.acard{border:0;background:none;padding:0;text-align:left;color:inherit;cursor:pointer;display:flex;flex-direction:column;gap:6px;min-width:0}
+.acov{aspect-ratio:1;border-radius:16px;background:var(--surface2) center/cover no-repeat;display:grid;place-items:center;color:var(--muted)}
+.acov svg{width:34px;height:34px}
+.acard b{font-weight:600;overflow-wrap:anywhere}
+.acard small{color:var(--muted)}
+.pgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.pgrid button{position:relative;aspect-ratio:1;border:0;padding:0;border-radius:10px;overflow:hidden;background:var(--surface2);cursor:pointer}
+.pgrid img{width:100%;height:100%;object-fit:cover;display:block}
+.empty{color:var(--muted);text-align:center;padding:36px 12px;line-height:1.6}
+.lbox{position:absolute;inset:0;z-index:5;background:var(--surface);padding:52px 20px 44px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+.lbox img{width:100%;max-height:56%;object-fit:contain;border-radius:14px;background:var(--surface2)}
+.lnav{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap}
+.sheetwrap{position:absolute;inset:0;z-index:50;background:rgba(0,0,0,.38);display:flex;align-items:flex-end}
+.sheetwrap[hidden]{display:none}
+.sheet{width:100%;max-height:88%;overflow:auto;background:var(--surface);color:var(--fg);border-radius:24px 24px 0 0;padding:10px 18px 30px}
+.grab{width:38px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 12px}
+.sheet h2{margin:0 0 12px;font-size:18px}
+.sheet h3{margin:18px 0 8px;font-size:13px;color:var(--muted);font-weight:600}
+.sws{display:flex;gap:10px;flex-wrap:wrap}
+.sw{width:42px;height:42px;border-radius:12px;border:2px solid transparent;cursor:pointer;display:grid;place-items:center;color:var(--fg);background:var(--surface2);padding:0}
+.sw.on{border-color:var(--accent)}
+.sw svg{width:20px;height:20px}
+.sw.gl svg{width:22px;height:22px}
+.row2{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 0;flex-wrap:wrap}
+.seg{display:inline-flex;background:var(--surface2);border-radius:12px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:none;color:var(--fg);border-radius:9px;padding:6px 12px;font-size:14px;cursor:pointer}
+.seg button.on{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.14);font-weight:600}
+.chk{display:flex;align-items:center;gap:10px;margin:10px 0;font-size:15px}
+.chk input{width:20px;height:20px;accent-color:var(--accent);flex:none}
+.opt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1px solid var(--line);background:var(--surface2);color:var(--fg);border-radius:14px;padding:12px;margin-bottom:8px;cursor:pointer;font-size:15px}
+.opt small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.opt .ico{width:40px;height:40px;border-radius:10px;flex:none;animation:none!important}
+.opt .ico svg{width:22px;height:22px}
+.prev{width:56px;height:56px;border-radius:50%;background:var(--surface2) center/cover;border:1px solid var(--line);display:grid;place-items:center;color:var(--muted);flex:none}
+.prev svg{width:26px;height:26px}
+.cropwrap{position:absolute;inset:0;z-index:55;background:rgba(0,0,0,.62);display:grid;place-items:center;padding:14px}
+.cropwrap[hidden]{display:none}
+.cropbox{background:var(--surface);color:var(--fg);border-radius:20px;padding:16px;display:flex;flex-direction:column;align-items:center;gap:10px;max-width:100%;max-height:100%;overflow:auto;width:340px}
+.cropbox h2{margin:0;font-size:17px}
+.cropbox input[type=range]{width:100%;accent-color:var(--accent)}
+#cv{border-radius:10px;background:#8a8f98;touch-action:none;cursor:grab;max-width:100%}
+.cbtns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.toast{position:absolute;left:50%;bottom:64px;transform:translate(-50%,12px);background:rgba(20,23,28,.92);color:#fff;border-radius:999px;padding:9px 16px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:60;max-width:86%;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<script type="application/json" id="state" data-k data-mode="builder">{"v": 2, "theme": {"font": "system"}, "lock": {"kind": "preset", "i": 0, "color": "#14171c", "text": "範例句子：進入編輯模式後改成你想說的話"}, "home": {"kind": "preset", "i": 2, "color": "#14171c"}, "couple": {"on": true, "nameA": "我", "nameB": "你", "avA": "", "avB": "", "showDays": true, "suffix": "戀愛中"}, "clock": {"mode": "live", "time": "03:14", "date": "2026-02-14", "label": "停在那一天"}, "apps": [{"id": "a1", "type": "page", "name": "關於我", "icon": {"glyph": "person", "color": "blue"}, "dock": false, "data": {"avatar": "", "title": "你的名字", "tagline": "範例內容：進入編輯模式後改成你自己的", "rows": [{"k": "生日", "v": "1 月 1 日"}, {"k": "所在地", "v": "台灣"}, {"k": "喜歡", "v": "咖啡、散步"}], "bio": "這裡是自我介紹的範例文字。\n你可以寫下想讓人認識的自己，換行也會保留。"}}, {"id": "a2", "type": "days", "name": "在一起", "icon": {"glyph": "heart", "color": "pink"}, "dock": false, "data": {"title": "我們在一起", "date": "2025-02-14", "mode": "since", "inclusive": true, "color": "#f0457a", "ink": "#ffffff", "bg": "", "bgOp": 100}}, {"id": "a3", "type": "clock", "name": "時鐘", "icon": {"glyph": "clock", "color": "black"}, "dock": false, "data": {}}, {"id": "a4", "type": "album", "name": "相簿", "icon": {"glyph": "photo", "color": "orange"}, "dock": false, "data": {"photos": []}}], "items": [{"id": "i1", "kind": "widget", "ref": "a2", "r": 0, "c": 0, "w": 4, "h": 2}, {"id": "i2", "kind": "app", "ref": "a1", "r": 2, "c": 0, "w": 1, "h": 1}, {"id": "i3", "kind": "app", "ref": "a2", "r": 2, "c": 1, "w": 1, "h": 1}, {"id": "i4", "kind": "app", "ref": "a3", "r": 2, "c": 3, "w": 1, "h": 1}, {"id": "i5", "kind": "app", "ref": "a4", "r": 3, "c": 0, "w": 1, "h": 1}], "share": {"title": "我的手機空間", "desc": "一個可以點擊互動的手機風格自我介紹", "image": "", "url": ""}}</script>
+<div id="app" data-k></div>
+<script data-k>
+(() => {
+const stateEl = document.getElementById('state');
+const MODE = stateEl.dataset.mode || 'artifact'; /* artifact: Claude 內編輯並發布 / builder: 獨立搭建版 / view: 展示版 */
+const COLS = 4, ROWS = 7;
+const RESET = ':root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}';
+const WALLS = [
+  {n:'晨霧', css:'linear-gradient(160deg,#cfe1ff 0%,#f3d9ee 55%,#ffe6cf 100%)', ink:'#14171c'},
+  {n:'夜藍', css:'linear-gradient(170deg,#1b2a5a,#4a3f8f 55%,#c06c9b)', ink:'#ffffff'},
+  {n:'薄荷', css:'linear-gradient(165deg,#b9f0dd,#bfe3ff)', ink:'#14171c'},
+  {n:'日落', css:'linear-gradient(170deg,#ff9a8b,#ffcf9e 60%,#fff1c9)', ink:'#14171c'},
+  {n:'石墨', css:'linear-gradient(170deg,#2b2f38,#0f1114)', ink:'#ffffff'},
+  {n:'奶油', css:'linear-gradient(160deg,#fff3e2,#ffd9d2)', ink:'#14171c'}
+];
+const SYS = '-apple-system,"SF Pro Text","PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif';
+const FONTS = {
+  system:{n:'系統預設', stack:SYS},
+  sans:{n:'黑體', stack:'"Noto Sans TC",' + SYS, g:'Noto+Sans+TC:wght@400;600;700'},
+  serif:{n:'明體', stack:'"Noto Serif TC",serif', g:'Noto+Serif+TC:wght@400;600;700'},
+  kai:{n:'楷體', stack:'"LXGW WenKai TC","Noto Serif TC",serif', g:'LXGW+WenKai+TC:wght@400;700'},
+  round:{n:'圓體', stack:'"Huninn",' + SYS, g:'Huninn'}
+};
+const COLORS = {blue:['#5aa2ff','#2f6df6'],green:['#5fd68a','#26a65b'],pink:['#ff8fb0','#f0457a'],orange:['#ffb35a','#f5821f'],purple:['#b28bff','#7a4ef0'],teal:['#5fd4d4','#1fa3a8'],red:['#ff7a6b','#e0443a'],gray:['#8e96a3','#5b6371'],black:['#3d424c','#15181d']};
+const G = {
+  person:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.5-6.5 8-6.5s7 2 8 6.5"/>',
+  heart:'<path d="M12 20s-7-4.4-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.6-9 9-9 9z"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+  photo:'<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M4 18l5-5 4 4 3-3 4 4"/>',
+  note:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',
+  star:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+  music:'<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+  mail:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 7l8 6 8-6"/>',
+  pin:'<path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+  book:'<path d="M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h10"/>',
+  camera:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  cloud:'<path d="M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 9.5 4 4 0 0 1 17 18z"/>',
+  game:'<rect x="3" y="8" width="18" height="10" rx="5"/><path d="M8 11v4M6 13h4"/><circle cx="16" cy="12" r=".8"/><circle cx="18" cy="14" r=".8"/>',
+  calendar:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  list:'<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>'
+};
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+const put = (o, p, v) => { const ks = p.split('.'); const l = ks.pop(); ks.reduce((a, k) => a[k], o)[l] = v; };
+const safeUrl = u => typeof u === 'string' && (/^\/_blob\/[0-9a-zA-Z_-]+$/.test(u) || /^https:\/\/[^\s'"()\\]+$/.test(u) || (u.startsWith('data:image/') && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(u)));
+const safeColor = (c, d) => /^#[0-9a-fA-F]{6}$/.test(c || '') ? c : d;
+const lum = h => { const n = parseInt(h.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
+const ic = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${G[n] || G.star}</svg>`;
+const uid = p => p + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
+
+/* ---------- browser storage for the standalone builder ---------- */
+const idb = {
+  db: null,
+  open() { return this.db ? Promise.resolve(this.db) : new Promise((res, rej) => { const r = indexedDB.open('phone-space', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => { this.db = r.result; res(r.result); }; r.onerror = () => rej(r.error); }); },
+  async get(k) { const db = await this.open(); return new Promise((res, rej) => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); },
+  async set(k, v) { const db = await this.open(); return new Promise((res, rej) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = () => res(); t.onerror = () => rej(t.error); }); }
+};
+
+let state;
+try { state = JSON.parse(stateEl.textContent); } catch (e) { state = {v:1, lock:{kind:'preset', i:0, text:''}, home:{kind:'preset', i:2}, clock:{mode:'live', time:'03:14', date:'2026-02-14', label:''}, apps:[]}; }
+const ui = {screen:'lock', appId:null, albumId:null, edit:false, dirty:false, sheet:null, photo:null, canEdit:false, artifact:null, assets:null, downloads:null, confirmDel:false, confirmAlbum:false, saving:false, dragged:false, crop:null, fallback:null, exporting:false, saveErr:false};
+
+const appById = id => state.apps.find(a => a.id === id);
+const appIdx = id => state.apps.findIndex(a => a.id === id);
+const itemById = id => state.items.find(i => i.id === id);
+const itemIdx = id => state.items.findIndex(i => i.id === id);
+const solid = it => it.kind === 'app' || it.kind === 'widget';
+const overlap = (a, b) => a.c < b.c + b.w && a.c + a.w > b.c && a.r < b.r + b.h && a.r + a.h > b.r;
+function findFree(w, h, ex) {
+  for (let r = 0; r + h <= ROWS; r++) for (let c = 0; c + w <= COLS; c++) {
+    const box = {r, c, w, h};
+    if (!state.items.some(o => o !== ex && solid(o) && overlap(box, o))) return box;
+  }
+  return null;
+}
+function clampItem(it) {
+  it.w = Math.max(1, Math.min(it.w, COLS)); it.h = Math.max(1, Math.min(it.h, ROWS));
+  it.c = Math.max(0, Math.min(it.c, COLS - it.w)); it.r = Math.max(0, Math.min(it.r, ROWS - it.h));
+}
+
+/* ---------- upgrade older saved data ---------- */
+function syncItems() {
+  state.items = state.items.filter(it => (it.kind === 'app' || it.kind === 'widget') ? !!appById(it.ref) : it.kind === 'sticker');
+  state.items.forEach(it => { it.r = +it.r || 0; it.c = +it.c || 0; it.w = +it.w || 1; it.h = +it.h || 1; clampItem(it); });
+  state.apps.forEach(a => {
+    if (!state.items.some(it => it.kind === 'app' && it.ref === a.id)) {
+      const f = findFree(1, 1) || {r:0, c:0, w:1, h:1};
+      state.items.push({id:uid('i'), kind:'app', ref:a.id, r:f.r, c:f.c, w:1, h:1});
+    }
+  });
+}
+function upgrade() {
+  const s = state;
+  s.theme = s.theme || {font:'system'};
+  ['lock', 'home'].forEach(w => {
+    const o = s[w]; if (!safeColor(o.color, '')) o.color = o.ink === 'light' ? '#ffffff' : '#14171c'; delete o.ink;
+  });
+  s.lock.text = s.lock.text || '';
+  s.lock.ts = Object.assign({size:15, align:'center', bold:0, font:'', color:''}, s.lock.ts || {});
+  s.couple = s.couple || {on:true, nameA:'我', nameB:'你', avA:'', avB:'', showDays:true, suffix:'戀愛中'};
+  s.share = Object.assign({title:'我的手機空間', desc:'', image:'', url:''}, s.share || {});
+  s.apps.forEach(a => {
+    if (a.type === 'days') {
+      const d = a.data; d.color = safeColor(d.color, '#f0457a'); d.ink = safeColor(d.ink, '#ffffff'); if (d.bgOp == null) d.bgOp = 100; if (d.bg == null) d.bg = '';
+      d.sub = Object.assign({start:true, anniv:false, hundred:false, custom:false}, d.sub || {}); d.custom = d.custom || '';
+    }
+    if (a.type === 'album' && !Array.isArray(a.data.albums)) {
+      a.data.albums = [{id:uid('b'), name:'全部照片', photos:Array.isArray(a.data.photos) ? a.data.photos : []}]; delete a.data.photos;
+    }
+  });
+  if (!Array.isArray(s.items)) {
+    s.items = []; let r = 0;
+    const d = s.apps.find(a => a.type === 'days');
+    if (d) { s.items.push({id:uid('i'), kind:'widget', ref:d.id, r:0, c:0, w:4, h:2}); r = 2; }
+    let c = 0;
+    s.apps.filter(a => !a.dock).forEach(a => { s.items.push({id:uid('i'), kind:'app', ref:a.id, r, c, w:1, h:1}); if (++c > 3) { c = 0; r++; } });
+  }
+  syncItems(); s.v = 3;
+}
+upgrade();
+
+/* ---------- time ---------- */
+function parseD(s) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
+function now() {
+  const c = state.clock;
+  if (c.mode === 'frozen') {
+    const t = /^(\d{1,2}):(\d{2})$/.exec(c.time || ''); const d = parseD(c.date);
+    if (t && d) return {h:+t[1], m:+t[2], s:0, date:d, frozen:true};
+  }
+  const n = new Date(); return {h:n.getHours(), m:n.getMinutes(), s:n.getSeconds(), date:n, frozen:false};
+}
+const fmtYMD = d => `${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日`;
+const dateText = d => `${d.getMonth() + 1}月${d.getDate()}日 星期${'日一二三四五六'[d.getDay()]}`;
+const today0 = () => { const t = new Date(); return new Date(t.getFullYear(), t.getMonth(), t.getDate()); };
+const dayDiff = (a, b) => Math.round((b - a) / 864e5);
+function ymd(a, b) {
+  let y = b.getFullYear() - a.getFullYear(), m = b.getMonth() - a.getMonth(), d = b.getDate() - a.getDate();
+  if (d < 0) { m--; d += new Date(b.getFullYear(), b.getMonth(), 0).getDate(); }
+  if (m < 0) { y--; m += 12; }
+  return {y, m, d};
+}
+function calc(d) {
+  const s = parseD(d.date), t = today0();
+  if (!s) return {big:'—', unit:'', prefix:'', parts:{}, list:[]};
+  const diff = dayDiff(s, t);
+  if (d.mode === 'until') {
+    const parts = {start:fmtYMD(s)};
+    if (diff < 0) return {big:-diff, unit:'天', prefix:'還有', parts, list:[]};
+    if (diff === 0) return {big:'今天', unit:'', prefix:'', parts, list:[]};
+    return {big:diff, unit:'天', prefix:'已過', parts, list:[]};
+  }
+  if (diff < 0) return {big:-diff, unit:'天', prefix:'還有', parts:{start:fmtYMD(s) + ' 開始'}, list:[]};
+  const n = diff + (d.inclusive ? 1 : 0);
+  const list = [], parts = {start:'從 ' + fmtYMD(s) + ' 開始'};
+  const p = ymd(s, t);
+  list.push(['相識至今', (p.y ? p.y + ' 年 ' : '') + p.m + ' 個月 ' + p.d + ' 天']);
+  if (n > 0 && n % 100 === 0) { list.push(['紀念日', '今天是第 ' + n + ' 天']); parts.hundred = '今天是第 ' + n + ' 天'; }
+  else { const tg = Math.ceil((n || 1) / 100) * 100; list.push(['下一個 100 天', '第 ' + tg + ' 天・還有 ' + (tg - n) + ' 天']); parts.hundred = '下一個 100 天・還有 ' + (tg - n) + ' 天'; }
+  let c = new Date(t.getFullYear(), s.getMonth(), s.getDate());
+  if (c < t || c.getFullYear() === s.getFullYear()) c = new Date(c.getFullYear() + 1, s.getMonth(), s.getDate());
+  const yrs = c.getFullYear() - s.getFullYear(), rd = dayDiff(t, c);
+  list.push([rd === 0 ? '週年' : '下一個週年', rd === 0 ? '今天滿 ' + yrs + ' 週年' : yrs + ' 週年・還有 ' + rd + ' 天']);
+  parts.anniv = rd === 0 ? '今天滿 ' + yrs + ' 週年' : '下一個週年・還有 ' + rd + ' 天';
+  return {big:n, unit:'天', prefix:'', parts, list};
+}
+function subLines(d, c) {
+  const sb = d.sub || {}, L = [];
+  if (sb.start && c.parts.start) L.push(c.parts.start);
+  if (sb.anniv && c.parts.anniv) L.push(c.parts.anniv);
+  if (sb.hundred && c.parts.hundred) L.push(c.parts.hundred);
+  if (sb.custom && d.custom) L.push(d.custom);
+  return L;
+}
+
+/* ---------- visuals ---------- */
+function wallCSS(w) {
+  if (w.kind === 'image' && safeUrl(w.url)) return `url('${w.url}') center/cover no-repeat`;
+  return (WALLS[w.i] || WALLS[0]).css;
+}
+function setInk(el, color) {
+  const c = safeColor(color, '#ffffff');
+  el.style.setProperty('--ink', c);
+  el.style.setProperty('--ink2', `color-mix(in srgb,${c} 75%,transparent)`);
+  el.style.setProperty('--glass', lum(c) > .55 ? 'rgba(255,255,255,.22)' : 'rgba(255,255,255,.5)');
+}
+function ensureFont(key) {
+  const f = FONTS[key]; if (!f || !f.g || document.getElementById('font-' + key)) return;
+  const l = document.createElement('link'); l.id = 'font-' + key; l.rel = 'stylesheet';
+  l.href = 'https://fonts.googleapis.com/css2?family=' + f.g + '&display=swap'; document.head.appendChild(l);
+}
+function applyTheme() {
+  const k = FONTS[state.theme.font] ? state.theme.font : 'system'; ensureFont(k);
+  $('#app').style.setProperty('--font', FONTS[k].stack);
+}
+function iconHTML(a) {
+  if (a.icon.url && safeUrl(a.icon.url)) return `<span class="ico" style="background-image:url('${a.icon.url}')"></span>`;
+  const c = COLORS[a.icon.color] || COLORS.blue;
+  return `<span class="ico" style="background:linear-gradient(160deg,${c[0]},${c[1]})">${ic(a.icon.glyph)}</span>`;
+}
+function toast(msg) {
+  const t = $('#toast'); if (!t) return; t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+/* ---------- images: pick, crop, store ---------- */
+function pick(accept, multiple) {
+  return new Promise(res => {
+    const i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.multiple = !!multiple; i.style.display = 'none';
+    i.onchange = () => { res([...i.files]); i.remove(); };
+    document.body.appendChild(i); i.click();
+  });
+}
+const loadImg = url => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+const blobToDataURL = b => new Promise((res, rej) => { const f = new FileReader(); f.onload = () => res(f.result); f.onerror = rej; f.readAsDataURL(b); });
+function canvasBlob(img, sx, sy, sw, sh, ow, oh, type, q) {
+  const c = document.createElement('canvas'); c.width = ow; c.height = oh;
+  const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, sx, sy, sw, sh, 0, 0, ow, oh);
+  return new Promise(res => c.toBlob(res, type, q));
+}
+function shrinkImg(img, max, type) {
+  const iw = img.naturalWidth, ih = img.naturalHeight, r = Math.min(1, max / Math.max(iw, ih));
+  return canvasBlob(img, 0, 0, iw, ih, Math.round(iw * r), Math.round(ih * r), type, MODE === 'builder' ? .8 : .86);
+}
+async function storeBlob(blob) {
+  if (MODE === 'artifact') { if (!ui.assets) throw new Error('no assets'); const r = await ui.assets.upload(blob); return '/_blob/' + r.id; }
+  return blobToDataURL(blob);
+}
+const PHOTO_MAX = MODE === 'builder' ? 1280 : 1600;
+async function upPhoto(file) {
+  let u = null;
+  try { u = URL.createObjectURL(file); const img = await loadImg(u); return await storeBlob(await shrinkImg(img, PHOTO_MAX, 'image/jpeg')); }
+  catch (e) { toast('有照片無法使用，請改用 JPG 或 PNG'); return null; }
+  finally { if (u) URL.revokeObjectURL(u); }
+}
+function getSlot(id) {
+  const [k, a, b, c] = id.split(':');
+  const S = o => Object.assign({type:'image/jpeg', max:1600, srcKey:null}, o);
+  if (k === 'wall') { const w = state[a]; return S({holder:w, key:'url', aspect:.46, ow:900, oh:1957, max:1800, after() { w.kind = 'image'; applyWalls(); renderSheet(); }}); }
+  const ap = appById(a);
+  if (k === 'icon') return S({holder:ap.icon, key:'url', aspect:1, ow:256, oh:256, type:'image/png', max:512, after() { renderSheet(); renderHome(); }});
+  if (k === 'avatar') return S({holder:ap.data, key:'avatar', aspect:1, ow:480, oh:480, max:800, after() { renderApp(); }});
+  if (k === 'cover') return S({holder:ap.data, key:'cover', aspect:16 / 9, ow:1280, oh:720, after() { renderApp(); }});
+  if (k === 'dbg') return S({holder:ap.data, key:'bg', aspect:1.9, ow:1200, oh:632, after() { renderApp(); renderHome(); }});
+  if (k === 'couple') return S({holder:state.couple, key:'av' + a, aspect:1, ow:320, oh:320, max:600, after() { renderSheet(); renderLock(); }});
+  if (k === 'sticker') {
+    const it = itemById(a), asp = Math.max(.3, Math.min(3, it.w / (it.h * 1.05)));
+    return S({holder:it, key:'url', aspect:asp, ow:800, oh:Math.round(800 / asp), type:'image/png', max:1000, after() { renderHome(); renderSheet(); }});
+  }
+  if (k === 'thumb') {
+    const al = ap.data.albums.find(x => x.id === b), p = al.photos[+c];
+    return S({holder:p, key:'th', srcKey:'url', aspect:1, ow:480, oh:480, after() { renderApp(); }});
+  }
+  return null;
+}
+async function cropFlow(slot, fromFile) {
+  if (!slot) return;
+  let img, isNew = false, objUrl = null;
+  try {
+    if (fromFile) {
+      const f = (await pick('image/*'))[0]; if (!f) return;
+      objUrl = URL.createObjectURL(f); img = await loadImg(objUrl); isNew = true;
+    } else {
+      const src = slot.srcKey ? slot.holder[slot.srcKey] : (slot.holder[slot.key + '_o'] || slot.holder[slot.key]);
+      if (!safeUrl(src)) return; img = await loadImg(src);
+    }
+  } catch (e) { toast('這張圖片無法使用，請改用 JPG 或 PNG'); return; }
+  const sv = !isNew && slot.holder[slot.key + '_c'] && (slot.srcKey || slot.holder[slot.key + '_o']) ? slot.holder[slot.key + '_c'] : null;
+  ui.crop = {slot, img, isNew, objUrl, x:sv ? sv.x : .5, y:sv ? sv.y : .5, z:sv ? sv.z : 1, busy:false};
+  renderCrop();
+}
+function cropRect() {
+  const c = ui.crop, iw = c.img.naturalWidth, ih = c.img.naturalHeight, a = c.slot.aspect;
+  let sw, sh; if (iw / ih >= a) { sh = ih / c.z; sw = sh * a; } else { sw = iw / c.z; sh = sw / a; }
+  const cx = Math.max(sw / 2, Math.min(iw - sw / 2, c.x * iw)), cy = Math.max(sh / 2, Math.min(ih - sh / 2, c.y * ih));
+  c.x = cx / iw; c.y = cy / ih; return {sx:cx - sw / 2, sy:cy - sh / 2, sw, sh};
+}
+function drawCrop() {
+  const cv = $('#cv'); if (!cv || !ui.crop) return;
+  const r = cropRect(), x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height);
+  x.drawImage(ui.crop.img, r.sx, r.sy, r.sw, r.sh, 0, 0, cv.width, cv.height);
+}
+function renderCrop() {
+  const w = $('#crop'), c = ui.crop; if (!c) { w.hidden = true; w.innerHTML = ''; return; }
+  const a = c.slot.aspect, fw = Math.round(Math.min(290, 340 * a)), fh = Math.round(fw / a);
+  w.innerHTML = `<div class="cropbox"><h2>調整圖片範圍</h2><canvas id="cv" width="${fw * 2}" height="${fh * 2}" style="width:${fw}px;height:${fh}px"></canvas><p class="hint" style="margin:0;text-align:center">拖曳移動位置，用滑桿放大</p><input type="range" min="1" max="4" step="0.02" value="${c.z}" data-crop="z" aria-label="縮放"><div class="cbtns"><button class="btn pri" data-act="cropok">套用</button><button class="btn" data-act="croporig">使用原圖</button><button class="btn" data-act="cropcancel">取消</button></div></div>`;
+  w.hidden = false; drawCrop();
+}
+function closeCrop() { const c = ui.crop; if (c && c.objUrl) URL.revokeObjectURL(c.objUrl); ui.crop = null; renderCrop(); }
+async function cropOk(orig) {
+  const c = ui.crop; if (!c || c.busy) return; c.busy = true; toast('處理中…');
+  const sl = c.slot;
+  try {
+    let blob, meta = null;
+    if (orig) blob = await shrinkImg(c.img, sl.max, sl.type);
+    else { const r = cropRect(); blob = await canvasBlob(c.img, r.sx, r.sy, r.sw, r.sh, sl.ow, sl.oh, sl.type, MODE === 'builder' ? .8 : .86); meta = {x:c.x, y:c.y, z:c.z}; }
+    if (!blob) throw new Error('blob');
+    const url = await storeBlob(blob), prev = sl.holder[sl.key];
+    if (sl.srcKey) {
+      if (orig) { delete sl.holder[sl.key]; delete sl.holder[sl.key + '_c']; }
+      else { sl.holder[sl.key] = url; sl.holder[sl.key + '_c'] = meta; }
+    } else {
+      let ourl;
+      if (orig) ourl = url;
+      else if (c.isNew) ourl = await storeBlob(await shrinkImg(c.img, sl.max, sl.type));
+      else ourl = sl.holder[sl.key + '_o'] || prev;
+      sl.holder[sl.key] = url;
+      if (ourl) sl.holder[sl.key + '_o'] = ourl;
+      if (meta) sl.holder[sl.key + '_c'] = meta; else delete sl.holder[sl.key + '_c'];
+    }
+    closeCrop(); dirty(); if (sl.after) sl.after();
+  } catch (e) { c.busy = false; toast('圖片處理失敗，請再試一次'); }
+}
+
+/* ---------- shell ---------- */
+function build() {
+  $('#app').innerHTML = `
+  <div class="stage">
+    <div class="bar" id="bar" hidden>
+      <button class="btn" data-act="toggleedit" id="bEdit">編輯</button>
+      <button class="btn" data-act="addapp" id="bAdd" hidden>新增</button>
+      <button class="btn" data-act="settings" id="bSet" hidden>手機設定</button>
+      <button class="btn" data-act="exportsheet" id="bOut">輸出</button>
+      <span class="note" id="bNote"></span>
+      <button class="btn pri" data-act="save" id="bSave" hidden>儲存並發布</button>
+    </div>
+    <div class="phone"><div class="screen" id="screen">
+      <div class="home" id="home"></div>
+      <div class="appview" id="appview" aria-hidden="true"></div>
+      <div class="lock" id="lock"></div>
+      <div class="status" id="status"><span id="stTime"></span><span class="sicons"><svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor" aria-hidden="true"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2.5" width="3" height="9.5" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M1.5 4.2a9 9 0 0 1 13 0M4 7a5.5 5.5 0 0 1 8 0"/><circle cx="8" cy="10" r="1" fill="currentColor" stroke="none"/></svg><svg width="26" height="12" viewBox="0 0 26 12" aria-hidden="true"><rect x=".5" y=".5" width="22" height="11" rx="3.5" fill="none" stroke="currentColor" opacity=".5"/><rect x="2" y="2" width="17" height="8" rx="2" fill="currentColor"/><rect x="24" y="4" width="1.6" height="4" rx=".8" fill="currentColor" opacity=".5"/></svg></span></div>
+      <button class="indicator" data-act="indicator" aria-label="返回" hidden></button>
+      <div class="sheetwrap" id="sheet" hidden></div>
+      <div class="cropwrap" id="crop" hidden></div>
+      <div class="toast" id="toast" role="status"></div>
+    </div></div>
+  </div>`;
+  const lock = $('#lock'); let sy = null;
+  lock.addEventListener('pointerdown', e => { sy = e.clientY; });
+  lock.addEventListener('pointerup', e => { if (sy != null && sy - e.clientY > 50) unlock(); sy = null; });
+  lock.addEventListener('pointercancel', () => { sy = null; });
+  applyTheme(); applyWalls(); renderLock(); renderHome(); refreshLive(); updateBar();
+}
+function applyWalls() {
+  const h = $('#home'), l = $('#lock');
+  h.style.background = wallCSS(state.home); l.style.background = wallCSS(state.lock);
+  setInk(h, state.home.color); setInk(l, state.lock.color);
+  l.className = 'lock' + (ui.screen === 'lock' ? '' : ' gone');
+  updateInk();
+}
+function updateInk() {
+  const s = $('#screen'); if (!s) return;
+  const c = ui.appId ? 'var(--fg)' : safeColor(ui.screen === 'lock' ? state.lock.color : state.home.color, '#ffffff');
+  s.style.setProperty('--st', c); s.style.setProperty('--ind', c);
+  $('.indicator').hidden = ui.screen === 'lock';
+}
+function coupleDays() {
+  const a = state.apps.find(x => x.type === 'days'); if (!a) return '';
+  const c = calc(a.data);
+  if (a.data.mode === 'until') return c.prefix ? `${c.prefix} ${c.big} 天` : String(c.big);
+  return c.prefix ? `${c.prefix} ${c.big} 天` : `第 ${c.big} 天`;
+}
+function coupleHTML() {
+  const c = state.couple; if (!c.on) return '';
+  const av = u => safeUrl(u) ? `<span class="cav" style="background-image:url('${u}')"></span>` : `<span class="cav">${ic('person')}</span>`;
+  const inner = `${c.showDays ? `<div class="cdays" id="cdays">${esc(coupleDays())}</div>` : ''}<div class="cpair">${av(c.avA)}<svg class="carrow" viewBox="0 0 46 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h40M3 8l6-5M3 8l6 5M43 8l-6-5M43 8l-6 5"/></svg>${av(c.avB)}</div><div class="clabel">${esc(c.nameA)}和${esc(c.nameB)}${esc(c.suffix)}</div>`;
+  return ui.edit ? `<button class="couple" data-act="couple" aria-label="編輯戀愛擺件">${inner}</button>` : `<div class="couple">${inner}</div>`;
+}
+function lockTextHTML() {
+  const t = state.lock.ts; if (!state.lock.text) return '';
+  ensureFont(t.font);
+  const f = FONTS[t.font] ? `font-family:${FONTS[t.font].stack};` : '';
+  const col = safeColor(t.color, '') ? `color:${t.color};` : '';
+  const al = ['left', 'center', 'right'].includes(t.align) ? t.align : 'center';
+  return `<div class="lktext" style="font-size:${+t.size || 15}px;text-align:${al};font-weight:${t.bold ? 700 : 400};${f}${col}">${esc(state.lock.text)}</div>`;
+}
+function renderLock() {
+  $('#lock').innerHTML = `<div class="lkdate" id="lkDate"></div><div class="lktime" id="lkTime"></div>${lockTextHTML()}${coupleHTML()}<button class="unlock" data-act="unlock">上滑解鎖</button>`;
+  refreshLive();
+}
+function dayCard(a, compact) {
+  const d = a.data, c = calc(d);
+  const op = Math.max(0, Math.min(100, d.bgOp == null ? 100 : +d.bgOp)) / 100;
+  const bg = d.bg && safeUrl(d.bg) ? `<div class="dbg" style="background-image:url('${d.bg}');opacity:${op}"></div>` : '';
+  const subs = subLines(d, c).map(x => `<div class="dsub">${esc(x)}</div>`).join('');
+  return `<div class="dcard ${compact ? 'sm' : ''} ${bg ? 'hasbg' : ''}" style="--dbase:${safeColor(d.color, '#f0457a')};--dink:${safeColor(d.ink, '#ffffff')}">${bg}<div class="dcin"><div class="dtitle">${esc(d.title)}</div><div class="dnum">${c.prefix ? `<small>${c.prefix}</small>` : ''}<b>${esc(c.big)}</b>${c.unit ? `<small>${c.unit}</small>` : ''}</div>${subs}</div></div>`;
+}
+function tileHTML(a, noLabel, act) {
+  const tag = act ? 'button' : 'div';
+  return `<${tag} class="tile" ${act ? `data-act="tile" data-id="${esc(a.id)}"` : ''}>${iconHTML(a)}${noLabel || a.noLabel ? '' : `<span class="lbl">${esc(a.name)}</span>`}</${tag}>`;
+}
+function itemHTML(it) {
+  const sty = `grid-area:${it.r + 1}/${it.c + 1}/span ${it.h}/span ${it.w}`;
+  let inner = '';
+  if (it.kind === 'app') { const a = appById(it.ref); if (!a || a.dock) return ''; inner = tileHTML(a, false, !ui.edit); }
+  else if (it.kind === 'widget') {
+    const a = appById(it.ref); if (!a) return '';
+    const slot = `<div class="wgslot" data-ref="${esc(a.id)}">${dayCard(a, true)}</div>`;
+    inner = ui.edit ? slot : `<button class="wgbtn" data-act="tile" data-id="${esc(a.id)}">${slot}</button>`;
+  }
+  else if (it.kind === 'sticker') { inner = safeUrl(it.url) ? `<img src="${it.url}" alt="" draggable="false">` : ''; }
+  return `<div class="it ${it.kind}" data-iid="${esc(it.id)}" data-h="${it.h}" style="${sty}">${inner}</div>`;
+}
+function renderHome() {
+  const dock = state.apps.filter(a => a.dock).slice(0, 4);
+  let cells = '';
+  if (ui.edit) for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) cells += `<i class="cell" style="grid-area:${r + 1}/${c + 1}"></i>`;
+  const h = $('#home');
+  h.classList.toggle('editing', ui.edit);
+  h.innerHTML = `<div class="boardwrap"><div class="board" id="board">${cells}${state.items.map(itemHTML).join('')}</div></div>` +
+    `<div class="dock">${dock.map(a => tileHTML(a, true, !ui.edit)).join('')}</div>`;
+  if (ui.edit) h.querySelectorAll('.dock .tile').forEach((t, i) => { t.dataset.act = 'tile'; t.dataset.id = dock[i].id; });
+  refreshLive();
+}
+function refreshLive() {
+  const n = now(), t = pad(n.h) + ':' + pad(n.m);
+  const st = (sel, v) => { const e = $(sel); if (e && e.textContent !== v) e.textContent = v; };
+  st('#stTime', t); st('#lkTime', t); st('#lkDate', dateText(n.date)); st('#cdays', coupleDays());
+  document.querySelectorAll('.wgslot').forEach(el => {
+    const a = appById(el.dataset.ref); if (!a) return;
+    const h = dayCard(a, true); if (el._sig !== h) { el.innerHTML = h; el._sig = h; }
+  });
+  if (ui.appId) {
+    const a = appById(ui.appId);
+    if (a && a.type === 'days') { const b = $('#daysBody'); if (b) { const h = daysBodyHTML(a); if (b._sig !== h) { b.innerHTML = h; b._sig = h; } } }
+    if (a && a.type === 'clock') {
+      st('#digital', t); st('#clockDate', dateText(n.date));
+      const rot = (id, deg) => { const e = $(id); if (e) e.setAttribute('transform', `rotate(${deg} 100 100)`); };
+      rot('#hH', (n.h % 12 + n.m / 60) * 30); rot('#hM', (n.m + n.s / 60) * 6); rot('#hS', n.s * 6);
+      const hs = $('#hS'); if (hs) hs.style.display = n.frozen ? 'none' : '';
+      st('#clockCap', n.frozen ? `時間停在 ${fmtYMD(n.date)} ${t}${state.clock.label ? '・' + state.clock.label : ''}` : '同步目前的實際時間');
+    }
+  }
+}
+
+/* ---------- app views ---------- */
+function daysBodyHTML(a) {
+  const c = calc(a.data);
+  return dayCard(a, false) + (c.list.length ? `<div class="dlist">${c.list.map(r => `<div><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}</div>` : '');
+}
+function fld(label, bind, val, type) {
+  return `<label class="fld"><span>${label}</span><input type="${type || 'text'}" data-bind="${bind}" value="${esc(val)}"></label>`;
+}
+function colorFld(label, bind, val, def) {
+  return `<label class="fld"><span>${label}</span><input type="color" class="clr" data-bind="${bind}" value="${safeColor(val, def)}"></label>`;
+}
+const adjBtn = (slotId, has) => has ? `<button class="btn" data-act="adj" data-s="${slotId}">調整範圍</button>` : '';
+function albumCard(x) {
+  const p = x.photos[Math.min(x.cover || 0, x.photos.length - 1)];
+  const u = p && (p.th && safeUrl(p.th) ? p.th : p.url);
+  return `<button class="acard" data-act="openalbum" data-id="${esc(x.id)}"><span class="acov" ${safeUrl(u) ? `style="background-image:url('${u}')"` : ''}>${safeUrl(u) ? '' : ic('photo')}</span><b>${esc(x.name)}</b><small>${x.photos.length} 張</small></button>`;
+}
+function renderApp() {
+  const av = $('#appview'), a = appById(ui.appId);
+  if (!a) { av.innerHTML = ''; return; }
+  const i = appIdx(a.id), P = `apps.${i}.data.`, d = a.data, e = ui.edit;
+  let body = '', head = `<div class="apphead"><h2>${esc(a.name)}</h2><button class="btn" data-act="closeapp">主畫面</button></div>`;
+  if (a.type === 'page') {
+    const avatar = d.avatar && safeUrl(d.avatar) ? `style="background-image:url('${d.avatar}')"` : '';
+    body = `<div class="hero"><div class="avatar" ${avatar}>${avatar ? '' : ic('person')}</div>` +
+      (e ? `<div class="cbtns"><button class="btn" data-act="avatar">${avatar ? '更換頭像' : '上傳頭像'}</button>${adjBtn('avatar:' + a.id, !!avatar)}</div>` : `<h1>${esc(d.title)}</h1><p class="tag">${esc(d.tagline)}</p>`) + `</div>`;
+    if (e) {
+      body += fld('名稱', P + 'title', d.title) + fld('一句話介紹', P + 'tagline', d.tagline) +
+        `<div class="fld"><span>資料欄位</span></div>` +
+        d.rows.map((r, k) => `<div class="rowedit"><input data-bind="${P}rows.${k}.k" value="${esc(r.k)}" aria-label="欄位名稱"><input data-bind="${P}rows.${k}.v" value="${esc(r.v)}" aria-label="內容"><button class="x" data-act="delrow" data-i="${k}" aria-label="刪除欄位">×</button></div>`).join('') +
+        `<button class="btn" data-act="addrow">新增欄位</button><label class="fld" style="margin-top:14px"><span>自我介紹</span><textarea data-bind="${P}bio">${esc(d.bio)}</textarea></label>`;
+    } else {
+      body += (d.rows.length ? `<dl class="rows">${d.rows.map(r => `<div><dt>${esc(r.k)}</dt><dd>${esc(r.v)}</dd></div>`).join('')}</dl>` : '') + `<p class="bio">${esc(d.bio)}</p>`;
+    }
+  } else if (a.type === 'note') {
+    const cov = d.cover && safeUrl(d.cover) ? `<img class="cover" src="${d.cover}" alt="">` : '';
+    if (e) {
+      body = cov + `<div class="row2"><button class="btn" data-act="notecover">${cov ? '更換封面' : '新增封面'}</button>${adjBtn('cover:' + a.id, !!cov)}${cov ? `<button class="btn" data-act="notecoverclear">移除封面</button>` : ''}</div>` +
+        fld('標題', P + 'title', d.title) + fld('小字（日期或心情）', P + 'meta', d.meta) +
+        `<label class="fld"><span>內容</span><textarea data-bind="${P}body" style="min-height:200px">${esc(d.body)}</textarea></label>`;
+    } else body = cov + `<h1 class="nh">${esc(d.title)}</h1>${d.meta ? `<div class="meta">${esc(d.meta)}</div>` : ''}<p class="bio">${esc(d.body)}</p>`;
+  } else if (a.type === 'list') {
+    const st = ['dot', 'num', 'check'].includes(d.style) ? d.style : 'dot';
+    if (e) {
+      body = fld('標題', P + 'title', d.title) +
+        `<div class="row2"><span>標記樣式</span><div class="seg">${[['dot', '圓點'], ['num', '編號'], ['check', '勾選框']].map(v => `<button class="${st === v[0] ? 'on' : ''}" data-act="liststyle" data-v="${v[0]}">${v[1]}</button>`).join('')}</div></div>` +
+        d.items.map((r, k) => `<div class="rowedit"><input data-bind="${P}items.${k}.t" value="${esc(r.t)}" aria-label="項目"><input data-bind="${P}items.${k}.s" value="${esc(r.s)}" aria-label="補充"><button class="x" data-act="dellrow" data-i="${k}" aria-label="刪除項目">×</button></div>`).join('') +
+        `<button class="btn" data-act="addlrow">新增項目</button>`;
+    } else body = `<h1 class="nh">${esc(d.title)}</h1>` + (d.items.length ? `<ul class="lst ${st}">${d.items.map((r, k) => `<li><span class="mk">${st === 'num' ? k + 1 : ''}</span><div><b>${esc(r.t)}</b>${r.s ? `<small>${esc(r.s)}</small>` : ''}</div></li>`).join('')}</ul>` : `<div class="empty">這份清單還沒有項目。</div>`);
+  } else if (a.type === 'days') {
+    const sb = d.sub || {};
+    body = `<div id="daysBody">${daysBodyHTML(a)}</div>`;
+    if (e) body += `<div style="margin-top:16px">${fld('上方文字', P + 'title', d.title)}${fld('日期', P + 'date', d.date, 'date')}
+      <div class="row2"><span>模式</span><div class="seg"><button class="${d.mode !== 'until' ? 'on' : ''}" data-act="daysmode" data-v="since">累計天數</button><button class="${d.mode === 'until' ? 'on' : ''}" data-act="daysmode" data-v="until">倒數</button></div></div>
+      ${d.mode !== 'until' ? `<label class="chk"><input type="checkbox" data-bind="${P}inclusive" ${d.inclusive ? 'checked' : ''}>起始日算第 1 天</label>` : ''}
+      <h3 style="margin:18px 0 6px;font-size:13px;color:var(--muted)">卡片下方要顯示什麼（可複選）</h3>
+      <label class="chk"><input type="checkbox" data-bind="${P}sub.start" ${sb.start ? 'checked' : ''}>${d.mode === 'until' ? '目標日期' : '從幾月幾日開始'}</label>
+      ${d.mode !== 'until' ? `<label class="chk"><input type="checkbox" data-bind="${P}sub.anniv" ${sb.anniv ? 'checked' : ''}>下一個週年還有幾天</label><label class="chk"><input type="checkbox" data-bind="${P}sub.hundred" ${sb.hundred ? 'checked' : ''}>下一個百日還有幾天</label>` : ''}
+      <label class="chk"><input type="checkbox" data-bind="${P}sub.custom" ${sb.custom ? 'checked' : ''}>自訂文字（例如情侶小語）</label>
+      <label class="fld"><span>自訂文字內容（可換行）</span><textarea data-bind="${P}custom" style="min-height:64px">${esc(d.custom)}</textarea></label>
+      <h3 style="margin:18px 0 8px;font-size:13px;color:var(--muted)">卡片外觀</h3>
+      ${colorFld('底色', P + 'color', d.color, '#f0457a')}${colorFld('文字顏色', P + 'ink', d.ink, '#ffffff')}
+      <div class="row2"><button class="btn" data-act="daysbg">${d.bg ? '更換背景圖' : '設定背景圖'}</button>${adjBtn('dbg:' + a.id, !!d.bg)}${d.bg ? `<button class="btn" data-act="daysbgclear">移除背景圖</button>` : ''}</div>
+      <label class="fld"><span>背景圖透明度</span><input type="range" min="0" max="100" step="5" data-bind="${P}bgOp" value="${d.bgOp == null ? 100 : d.bgOp}"></label></div>`;
+  } else if (a.type === 'clock') {
+    let tk = ''; for (let k = 0; k < 12; k++) { const r = k * Math.PI / 6, s = Math.sin(r), c = Math.cos(r); tk += `<line class="tk" x1="${(100 + s * 84).toFixed(1)}" y1="${(100 - c * 84).toFixed(1)}" x2="${(100 + s * 91).toFixed(1)}" y2="${(100 - c * 91).toFixed(1)}"/>`; }
+    body = `<div class="clockwrap"><svg viewBox="0 0 200 200" role="img" aria-label="類比時鐘"><circle class="cf" cx="100" cy="100" r="96"/>${tk}<line id="hH" class="hh" x1="100" y1="100" x2="100" y2="60"/><line id="hM" class="hm" x1="100" y1="100" x2="100" y2="36"/><line id="hS" class="hs" x1="100" y1="108" x2="100" y2="28"/><circle class="hc" cx="100" cy="100" r="5"/></svg><div class="dg" id="digital"></div><div class="dd" id="clockDate"></div><p class="cap" id="clockCap"></p></div>`;
+    if (e) body += `<button class="btn block" data-act="settings">調整時間設定</button>`;
+  } else if (a.type === 'album') {
+    const al = d.albums.find(x => x.id === ui.albumId);
+    if (!al) {
+      body = d.albums.length ? `<div class="agrid">${d.albums.map(albumCard).join('')}</div>` : `<div class="empty">還沒有相簿。</div>`;
+      if (e) body += `<button class="btn block" data-act="newalbum">建立相簿</button>`;
+    } else {
+      const j = d.albums.indexOf(al), AP = `${P}albums.${j}.`, ps = al.photos;
+      head = `<div class="apphead"><button class="btn" data-act="albumback">相簿</button><h2>${esc(al.name)}</h2><button class="btn" data-act="closeapp">主畫面</button></div>`;
+      if (e) body += fld('相簿名稱', AP + 'name', al.name);
+      body += ps.length ? `<div class="pgrid">${ps.map((p, k) => { const u = p.th && safeUrl(p.th) ? p.th : p.url; return safeUrl(u) ? `<button data-act="photo" data-i="${k}" aria-label="${esc(p.cap || '照片 ' + (k + 1))}"><img src="${u}" alt="${esc(p.cap)}" loading="lazy"></button>` : ''; }).join('')}</div>` : `<div class="empty">${e ? '還沒有照片，從下方新增。' : '這個相簿還沒有照片。'}</div>`;
+      if (e) body += `<button class="btn block" data-act="addphoto">新增照片</button><button class="btn danger block" data-act="delalbum">${ui.confirmAlbum ? '再按一次確認刪除相簿' : '刪除這個相簿'}</button>`;
+      if (ui.photo != null && ps[ui.photo]) {
+        const p = ps[ui.photo];
+        body += `<div class="lbox"><div class="apphead"><h2>${ui.photo + 1} / ${ps.length}</h2><button class="btn" data-act="lbclose">關閉</button></div><img src="${esc(p.url)}" alt="${esc(p.cap)}">` +
+          (e ? `<label class="fld"><span>說明文字</span><input data-bind="${AP}photos.${ui.photo}.cap" value="${esc(p.cap)}"></label><div class="cbtns"><button class="btn" data-act="setcover">設為相簿封面</button><button class="btn" data-act="thumbadj">調整縮圖範圍</button></div>` : (p.cap ? `<p class="bio">${esc(p.cap)}</p>` : '')) +
+          `<div class="lnav"><button class="btn" data-act="lbprev">上一張</button>${e ? `<button class="btn danger" data-act="delphoto">刪除</button>` : ''}<button class="btn" data-act="lbnext">下一張</button></div></div>`;
+      }
+    }
+  }
+  av.innerHTML = head + body;
+  refreshLive();
+}
+function openApp(id) {
+  ui.appId = id; ui.albumId = null; ui.photo = null; renderApp();
+  const av = $('#appview'); av.setAttribute('aria-hidden', 'false'); requestAnimationFrame(() => av.classList.add('open')); updateInk();
+}
+function closeApp() {
+  ui.appId = null; ui.albumId = null; ui.photo = null; const av = $('#appview'); av.classList.remove('open'); av.setAttribute('aria-hidden', 'true'); updateInk();
+}
+function unlock() { ui.screen = 'home'; $('#lock').classList.add('gone'); updateInk(); }
+function lockNow() { ui.screen = 'lock'; $('#lock').classList.remove('gone'); updateInk(); }
+
+/* ---------- sheets ---------- */
+function wallSection(which, title) {
+  const w = state[which];
+  return `<h3>${title}</h3><div class="sws">${WALLS.map((p, i) => `<button class="sw ${w.kind === 'preset' && w.i === i ? 'on' : ''}" style="background:${p.css}" data-act="wallpreset" data-w="${which}" data-i="${i}" aria-label="${esc(p.n)}"></button>`).join('')}<button class="sw ${w.kind === 'image' ? 'on' : ''}" data-act="wallupload" data-w="${which}" aria-label="上傳圖片">${ic('photo')}</button></div>
+  ${w.kind === 'image' && safeUrl(w.url) ? `<div class="row2">${adjBtn('wall:' + which, true)}</div>` : ''}
+  <div class="row2"><span>文字顏色</span><div class="seg"><button data-act="quickcolor" data-w="${which}" data-v="#ffffff">白</button><button data-act="quickcolor" data-w="${which}" data-v="#14171c">黑</button></div></div>${colorFld('自訂顏色', which + '.color', w.color, '#ffffff')}`;
+}
+function seg(act, key, cur, opts) {
+  return `<div class="seg">${opts.map(o => `<button class="${String(cur) === String(o[0]) ? 'on' : ''}" data-act="${act}" data-k="${key}" data-v="${o[0]}">${o[1]}</button>`).join('')}</div>`;
+}
+function spanRows(it) {
+  const n = [[1, '1'], [2, '2'], [3, '3'], [4, '4']];
+  return `<h3>大小（格）</h3><div class="row2"><span>寬</span>${seg('span', 'w', it.w, n)}</div><div class="row2"><span>高</span>${seg('span', 'h', it.h, n)}</div>`;
+}
+function fontSelect(bind, cur) {
+  return `<label class="fld"><span>字體</span><select data-bind="${bind}"><option value="">跟隨全域</option>${Object.keys(FONTS).map(k => `<option value="${k}" ${cur === k ? 'selected' : ''}>${FONTS[k].n}</option>`).join('')}</select></label>`;
+}
+function renderSheet() {
+  const sh = $('#sheet'), s = ui.sheet;
+  if (!s) { sh.hidden = true; sh.innerHTML = ''; return; }
+  let h = '';
+  if (s.k === 'settings') {
+    const c = state.clock, ts = state.lock.ts;
+    h = `<h2>手機設定</h2>${wallSection('lock', '鎖定畫面背景')}
+      <h3>鎖定畫面句子</h3><label class="fld"><span>內容（可換行）</span><textarea data-bind="lock.text" style="min-height:76px">${esc(state.lock.text)}</textarea></label>
+      <div class="row2"><span>字級</span>${seg('lockts', 'size', ts.size, [[13, '小'], [15, '中'], [20, '大'], [28, '特大']])}</div>
+      <div class="row2"><span>對齊</span>${seg('lockts', 'align', ts.align, [['left', '靠左'], ['center', '置中'], ['right', '靠右']])}</div>
+      <div class="row2"><span>粗細</span>${seg('lockts', 'bold', ts.bold ? 1 : 0, [[0, '一般'], [1, '粗體']])}</div>
+      ${fontSelect('lock.ts.font', ts.font)}${colorFld('句子顏色', 'lock.ts.color', ts.color, safeColor(state.lock.color, '#ffffff'))}<button class="btn" data-act="lockcolorclear">顏色跟隨鎖定畫面</button>
+      <button class="btn block" data-act="couple">戀愛擺件設定</button>
+      ${wallSection('home', '主畫面背景')}
+      <h3>全域字體</h3><div class="seg">${Object.keys(FONTS).map(k => `<button class="${state.theme.font === k ? 'on' : ''}" data-act="font" data-f="${k}">${FONTS[k].n}</button>`).join('')}</div>
+      <h3>時間</h3><div class="row2"><span>時鐘模式</span><div class="seg"><button class="${c.mode !== 'frozen' ? 'on' : ''}" data-act="clockmode" data-v="live">即時</button><button class="${c.mode === 'frozen' ? 'on' : ''}" data-act="clockmode" data-v="frozen">凝固</button></div></div>
+      ${c.mode === 'frozen' ? fld('停住的時間', 'clock.time', c.time, 'time') + fld('停住的日期', 'clock.date', c.date, 'date') + fld('備註', 'clock.label', c.label) : ''}
+      <button class="btn pri block" data-act="closesheet">完成</button>`;
+  } else if (s.k === 'couple') {
+    const c = state.couple;
+    const prev = (u, side) => `<div class="row2"><span class="prev" ${safeUrl(u) ? `style="background-image:url('${u}')"` : ''}>${safeUrl(u) ? '' : ic('person')}</span><div class="cbtns"><button class="btn" data-act="coupleav" data-s="${side}">${safeUrl(u) ? '更換頭像' : '上傳頭像'}</button>${adjBtn('couple:' + side, safeUrl(u))}${safeUrl(u) ? `<button class="btn" data-act="coupleavclear" data-s="${side}">移除</button>` : ''}</div></div>`;
+    h = `<h2>戀愛擺件</h2><label class="chk"><input type="checkbox" data-bind="couple.on" ${c.on ? 'checked' : ''}>在鎖定畫面顯示</label>
+      <h3>左邊的人</h3>${prev(c.avA, 'A')}${fld('名字', 'couple.nameA', c.nameA)}
+      <h3>右邊的人</h3>${prev(c.avB, 'B')}${fld('名字', 'couple.nameB', c.nameB)}
+      ${fld('名字下方文字', 'couple.suffix', c.suffix)}
+      <label class="chk"><input type="checkbox" data-bind="couple.showDays" ${c.showDays ? 'checked' : ''}>在上方顯示天數（取自天數 APP）</label>
+      <button class="btn pri block" data-act="closesheet">完成</button>`;
+  } else if (s.k === 'icon') {
+    const a = appById(s.id), i = appIdx(s.id); if (!a) { ui.sheet = null; return renderSheet(); }
+    h = `<h2>編輯圖示</h2>${fld('名稱', `apps.${i}.name`, a.name)}
+      <h3>圖案</h3><div class="sws">${Object.keys(G).map(g => `<button class="sw gl ${!a.icon.url && a.icon.glyph === g ? 'on' : ''}" data-act="glyph" data-g="${g}" aria-label="${g}">${ic(g)}</button>`).join('')}</div>
+      <h3>顏色</h3><div class="sws">${Object.keys(COLORS).map(c => `<button class="sw ${a.icon.color === c ? 'on' : ''}" style="background:linear-gradient(160deg,${COLORS[c][0]},${COLORS[c][1]})" data-act="color" data-c="${c}" aria-label="${c}"></button>`).join('')}</div>
+      <div class="row2" style="margin-top:16px"><button class="btn" data-act="iconupload">用自己的照片當圖示</button>${adjBtn('icon:' + a.id, !!a.icon.url)}${a.icon.url ? `<button class="btn" data-act="iconclear">移除照片</button>` : ''}</div>
+      <label class="chk"><input type="checkbox" data-bind="apps.${i}.noLabel" ${a.noLabel ? 'checked' : ''}>隱藏名稱</label>
+      <label class="chk"><input type="checkbox" data-act="dock" ${a.dock ? 'checked' : ''}>放在底部 Dock（最多 4 個）</label>
+      <button class="btn block" data-act="openedit">編輯點進去的頁面</button>
+      <button class="btn pri block" data-act="closesheet">完成</button>
+      <button class="btn danger block" data-act="deleteapp">${ui.confirmDel ? '再按一次確認刪除' : '刪除這個 APP'}</button>`;
+  } else if (s.k === 'item') {
+    const it = itemById(s.id); if (!it) { ui.sheet = null; return renderSheet(); }
+    if (it.kind === 'sticker') h = `<h2>編輯貼圖</h2><div class="row2"><button class="btn" data-act="itemimg">更換圖片</button>${adjBtn('sticker:' + it.id, !!it.url)}</div>${spanRows(it)}`;
+    else h = `<h2>天數小工具</h2><button class="btn block" data-act="editdays">編輯天數內容與外觀</button>${spanRows(it)}`;
+    h += `<button class="btn pri block" data-act="closesheet">完成</button><button class="btn danger block" data-act="delitem">${ui.confirmDel ? '再按一次確認刪除' : '從主畫面移除'}</button>`;
+  } else if (s.k === 'add') {
+    const T = [['page', 'person', 'blue', '個人檔案', '頭像、資料欄位與自我介紹'], ['note', 'book', 'teal', '日記／文章', '封面、標題與長文'], ['list', 'list', 'purple', '清單', '圓點、編號或勾選框的條列'], ['album', 'photo', 'orange', '相簿', '可建立多個相簿'], ['days', 'heart', 'pink', '天數', '累計天數或倒數'], ['clock', 'clock', 'black', '時鐘', '即時或凝固的時間']];
+    const plain = 'background:var(--surface);color:var(--fg);border:1px solid var(--line)';
+    h = `<h2>新增</h2><h3 style="margin-top:0">APP（點進去的頁面模板）</h3>${T.map(t => `<button class="opt" data-act="newapp" data-t="${t[0]}"><span class="ico" style="background:linear-gradient(160deg,${COLORS[t[2]][0]},${COLORS[t[2]][1]})">${ic(t[1])}</span><span>${t[3]}<small>${t[4]}</small></span></button>`).join('')}
+      <h3>主畫面小物件</h3>
+      <button class="opt" data-act="newsticker"><span class="ico" style="${plain}">${ic('star')}</span><span>貼圖<small>上傳去背的 PNG 小元素</small></span></button>
+      ${state.apps.some(a => a.type === 'days') ? `<button class="opt" data-act="newwidget"><span class="ico" style="${plain}">${ic('heart')}</span><span>天數小工具<small>顯示在主畫面的天數卡</small></span></button>` : ''}
+      <button class="btn block" data-act="closesheet">取消</button>`;
+  } else if (s.k === 'export') {
+    const sh2 = state.share;
+    h = `<h2>輸出與分享</h2>
+      <h3>分享資訊（貼到社群時的連結預覽）</h3>${fld('標題', 'share.title', sh2.title)}${fld('簡短說明', 'share.desc', sh2.desc)}${fld('預覽圖網址（選填，需 https）', 'share.image', sh2.image)}${fld('展示網頁的網址（上傳到 GitHub 後填入）', 'share.url', sh2.url)}
+      <h3>展示版網頁</h3><p class="hint">把目前的內容整理成一個可以直接開啟的網頁檔 index.html，只能瀏覽與點擊，沒有編輯功能。上傳到你的 GitHub 專案後，就能用網址分享。</p>
+      <button class="btn pri block" data-act="exportview">${ui.exporting ? '整理中…' : '匯出展示版（index.html）'}</button>
+      <h3>貼到社群</h3><button class="btn block" data-act="copylink">複製貼文文字</button><button class="btn block" data-act="copyiframe">複製內嵌碼（部落格、Notion 等）</button>
+      ${ui.fallback ? `<label class="fld" style="margin-top:10px"><span>無法自動複製，請長按全選後複製</span><textarea readonly id="copybox">${esc(ui.fallback)}</textarea></label>` : ''}
+      ${MODE === 'builder' ? `<h3>備份</h3><p class="hint">內容自動存在這個瀏覽器裡。換裝置或清除瀏覽器資料前，請先匯出設定檔。</p><button class="btn block" data-act="expjson">匯出設定檔（.json）</button><button class="btn block" data-act="impjson">匯入設定檔</button>` : ''}
+      <button class="btn pri block" data-act="closesheet" style="margin-top:14px">完成</button>`;
+  }
+  sh.innerHTML = `<div class="sheet"><div class="grab"></div>${h}</div>`; sh.hidden = false;
+}
+function openSheet(s) { ui.sheet = s; ui.confirmDel = false; ui.fallback = null; renderSheet(); }
+function closeSheet() { ui.sheet = null; ui.confirmDel = false; ui.fallback = null; renderSheet(); renderHome(); renderLock(); }
+
+/* ---------- bar / saving ---------- */
+function updateBar() {
+  const bar = $('#bar'); if (!bar) return;
+  bar.hidden = !ui.canEdit;
+  $('#bEdit').textContent = ui.edit ? '完成編輯' : '編輯';
+  $('#bSet').hidden = !ui.edit; $('#bAdd').hidden = !ui.edit;
+  $('#bSave').hidden = !(MODE === 'artifact' && ui.dirty); $('#bSave').disabled = ui.saving;
+  $('#bSave').textContent = ui.saving ? '發布中…' : '儲存並發布';
+  let note = '';
+  if (MODE === 'builder') note = ui.saveErr ? '自動儲存失敗，請到「輸出」匯出設定檔備份' : ui.dirty ? '儲存中…' : (ui.edit ? '拖曳可移動，點一下可編輯' : '已自動儲存在這個瀏覽器');
+  else note = ui.dirty ? '有尚未發布的變更' : (ui.edit ? '拖曳可移動，點一下可編輯' : '');
+  $('#bNote').textContent = note;
+}
+let saveTimer = null;
+function dirty() {
+  ui.dirty = true; updateBar();
+  if (MODE === 'builder') {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(async () => { try { await idb.set('state', state); ui.dirty = false; ui.saveErr = false; } catch (e) { ui.saveErr = true; } updateBar(); }, 600);
+  }
+}
+function buildDoc() {
+  const reset = (document.head.querySelector('style') || {}).textContent || '';
+  const clone = document.body.cloneNode(true);
+  const keep = [...clone.children].filter(e => e.hasAttribute('data-k'));
+  const app = keep.find(e => e.id === 'app'); if (app) { app.replaceChildren(); app.removeAttribute('style'); }
+  const st = keep.find(e => e.id === 'state'); if (st) st.textContent = JSON.stringify(state).replace(/</g, '\\u003c');
+  return '<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>' + reset + '</style></head><body>' + keep.map(e => e.outerHTML).join('') + '</body></html>';
+}
+async function save() {
+  if (!ui.artifact || ui.saving) return;
+  ui.saving = true; updateBar();
+  try { await ui.artifact.publish(buildDoc()); ui.dirty = false; }
+  catch (e) { toast(e && e.code === 'conflict' ? '頁面已被更新，請重新整理後再編輯' : '發布失敗，請稍後再試'); }
+  ui.saving = false; updateBar();
+}
+
+/* ---------- export for GitHub / sharing ---------- */
+function stripMeta(o) {
+  if (Array.isArray(o)) o.forEach(stripMeta);
+  else if (o && typeof o === 'object') for (const k of Object.keys(o)) { if (/_(o|c)$/.test(k)) delete o[k]; else stripMeta(o[k]); }
+}
+async function toDataURL(url) {
+  try { const r = await fetch(url); if (!r.ok) throw new Error('x'); return await blobToDataURL(await r.blob()); }
+  catch (e) { const img = await loadImg(url); const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext('2d').drawImage(img, 0, 0); return c.toDataURL('image/png'); }
+}
+async function inlineImages(o, cache) {
+  for (const k of Object.keys(o)) {
+    const v = o[k];
+    if (typeof v === 'string' && /^\/_blob\/[0-9a-zA-Z_-]+$/.test(v)) { cache[v] = cache[v] || toDataURL(v); o[k] = await cache[v]; }
+    else if (v && typeof v === 'object') await inlineImages(v, cache);
+  }
+}
+function assembleView(st) {
+  const style = $('style[data-k]').textContent, script = $('script[data-k]:not([type])').textContent;
+  const sh = st.share || {}, title = sh.title || '我的手機空間', desc = sh.desc || '';
+  const img = /^https:\/\/[^\s"'<>]+$/.test(sh.image || '') ? sh.image : '';
+  const url = /^https:\/\/[^\s"'<>]+$/.test(sh.url || '') ? sh.url : '';
+  const meta = `<meta name="description" content="${esc(desc)}"><meta property="og:type" content="website"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">` +
+    (img ? `<meta property="og:image" content="${esc(img)}">` : '') + (url ? `<meta property="og:url" content="${esc(url)}"><link rel="canonical" href="${esc(url)}">` : '') +
+    `<meta name="twitter:card" content="${img ? 'summary_large_image' : 'summary'}"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(desc)}">` + (img ? `<meta name="twitter:image" content="${esc(img)}">` : '');
+  const json = JSON.stringify(st).replace(/</g, '\\u003c');
+  return '<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>' + esc(title) + '</title>' + meta +
+    '<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect x=%229%22 y=%222%22 width=%2214%22 height=%2228%22 rx=%223.5%22 fill=%22%23161a20%22/%3E%3Crect x=%2211%22 y=%226%22 width=%2210%22 height=%2220%22 rx=%221.5%22 fill=%22%23b9f0dd%22/%3E%3C/svg%3E">' +
+    '<style>' + RESET + style + '</style></head><body><div id="app"></div><script type="application/json" id="state" data-mode="view">' + json + '<\/script><script>' + script + '<\/script></body></html>';
+}
+async function saveFile(name, blob) {
+  if (MODE === 'artifact') { if (!ui.downloads) throw {code:'unavailable'}; await ui.downloads.save({filename:name, data:blob}); }
+  else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+}
+async function exportView() {
+  if (ui.exporting) return; ui.exporting = true; renderSheet(); toast('整理圖片中…');
+  try {
+    const st = JSON.parse(JSON.stringify(state)); stripMeta(st);
+    if (MODE === 'artifact') await inlineImages(st, {});
+    const blob = new Blob([assembleView(st)], {type:'text/html'});
+    const mb = blob.size / 1048576;
+    await saveFile('index.html', blob);
+    toast(`已匯出 index.html（${mb.toFixed(1)} MB）` + (mb > 24 ? '，超過 GitHub 網頁上傳的 25 MB 上限，建議減少照片' : ''));
+  } catch (e) { if (!(e && e.code === 'declined')) toast(e && e.code === 'unavailable' ? '這個畫面無法下載檔案，請用瀏覽器開啟' : '匯出失敗，請再試一次'); }
+  ui.exporting = false; renderSheet();
+}
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); ui.fallback = null; renderSheet(); toast('已複製'); }
+  catch (e) { ui.fallback = text; renderSheet(); const t = $('#copybox'); if (t) { t.focus(); t.select(); } }
+}
+function loadState(obj) {
+  state = obj; upgrade(); ui.screen = 'lock'; ui.appId = null; ui.sheet = null; ui.edit = false;
+  build(); updateInk(); dirty();
+}
+
+/* ---------- items / apps ---------- */
+function newApp(t) {
+  const id = uid('a');
+  const today = new Date().toISOString().slice(0, 10);
+  const defs = {
+    page: {name:'個人檔案', icon:{glyph:'person', color:'blue'}, data:{avatar:'', title:'標題', tagline:'', rows:[], bio:''}},
+    note: {name:'日記', icon:{glyph:'book', color:'teal'}, data:{cover:'', title:'標題', meta:'', body:''}},
+    list: {name:'清單', icon:{glyph:'list', color:'purple'}, data:{title:'清單', style:'dot', items:[{t:'第一個項目', s:''}]}},
+    album: {name:'相簿', icon:{glyph:'photo', color:'orange'}, data:{albums:[{id:uid('b'), name:'我的相簿', photos:[]}]}},
+    days: {name:'天數', icon:{glyph:'calendar', color:'pink'}, data:{title:'倒數', date:today, mode:'until', inclusive:true, color:'#f0457a', ink:'#ffffff', bg:'', bgOp:100, sub:{start:true, anniv:false, hundred:false, custom:false}, custom:''}},
+    clock: {name:'時鐘', icon:{glyph:'clock', color:'black'}, data:{}}
+  };
+  const d = defs[t]; state.apps.push({id, type:t, name:d.name, icon:d.icon, dock:false, data:d.data});
+  const f = findFree(1, 1) || {r:0, c:0};
+  state.items.push({id:uid('i'), kind:'app', ref:id, r:f.r, c:f.c, w:1, h:1});
+  dirty(); renderHome(); openSheet({k:'icon', id});
+}
+function addFloat(it) {
+  const f = findFree(it.w, it.h) || {r:0, c:0};
+  it.r = f.r; it.c = f.c; state.items.push(it); dirty(); renderHome(); openSheet({k:'item', id:it.id});
+}
+const curAlbum = () => { const a = appById(ui.appId); return a && a.type === 'album' ? a.data.albums.find(x => x.id === ui.albumId) : null; };
+
+/* ---------- drag on the home grid ---------- */
+let drag = null, cdrag = null;
+document.addEventListener('pointerdown', e => {
+  if (ui.crop) {
+    if (e.target.id === 'cv') { cdrag = {x:e.clientX, y:e.clientY, cx:ui.crop.x, cy:ui.crop.y}; try { e.target.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ } e.preventDefault(); }
+    return;
+  }
+  if (!ui.edit || (e.button && e.button > 0)) return;
+  const el = e.target.closest && e.target.closest('#board .it'); if (!el) return;
+  drag = {el, id:el.dataset.iid, x:e.clientX, y:e.clientY, moved:false, pid:e.pointerId};
+});
+document.addEventListener('pointermove', e => {
+  if (cdrag && ui.crop) {
+    const c = ui.crop, r = cropRect(), bw = $('#cv').getBoundingClientRect(), iw = c.img.naturalWidth, ih = c.img.naturalHeight;
+    c.x = cdrag.cx - (e.clientX - cdrag.x) / bw.width * r.sw / iw; c.y = cdrag.cy - (e.clientY - cdrag.y) / bw.height * r.sh / ih; drawCrop(); return;
+  }
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.moved) {
+    if (Math.hypot(dx, dy) < 7) return;
+    drag.moved = true; drag.el.classList.add('drag');
+    try { drag.el.setPointerCapture(drag.pid); } catch (err) { /* ignore */ }
+  }
+  drag.el.style.transform = `translate(${dx}px,${dy}px)`;
+});
+function endDrag(cancel) {
+  cdrag = null;
+  if (!drag) return; const d = drag; drag = null;
+  if (!d.moved) return;
+  ui.dragged = true; setTimeout(() => { ui.dragged = false; }, 60);
+  const board = $('#board'), it = itemById(d.id);
+  if (cancel || !board || !it) { renderHome(); return; }
+  const br = board.getBoundingClientRect(), cw = br.width / COLS, rh = br.height / ROWS, r0 = d.el.getBoundingClientRect();
+  const c = Math.max(0, Math.min(COLS - it.w, Math.round((r0.left - br.left) / cw)));
+  const r = Math.max(0, Math.min(ROWS - it.h, Math.round((r0.top - br.top) / rh)));
+  const old = {r:it.r, c:it.c}, box = {r, c, w:it.w, h:it.h};
+  if (!solid(it)) { it.r = r; it.c = c; }
+  else {
+    const hit = state.items.filter(o => o !== it && solid(o) && overlap(box, o));
+    if (!hit.length) { it.r = r; it.c = c; }
+    else if (hit.length === 1 && it.w === 1 && it.h === 1 && hit[0].w === 1 && hit[0].h === 1) { hit[0].r = old.r; hit[0].c = old.c; it.r = r; it.c = c; }
+    else toast('那裡已經有東西了');
+  }
+  if (it.r !== old.r || it.c !== old.c) dirty();
+  renderHome();
+}
+document.addEventListener('pointerup', () => endDrag(false));
+document.addEventListener('pointercancel', () => endDrag(true));
+
+/* ---------- actions ---------- */
+function openItem(id) {
+  const it = itemById(id); if (!it) return;
+  if (it.kind === 'app') openSheet({k:'icon', id:it.ref}); else openSheet({k:'item', id});
+}
+const A = {
+  unlock, closeapp: closeApp, closesheet: closeSheet,
+  indicator() {
+    if (ui.crop) closeCrop();
+    else if (ui.sheet) closeSheet();
+    else if (ui.photo != null) { ui.photo = null; renderApp(); }
+    else if (ui.albumId) { ui.albumId = null; renderApp(); }
+    else if (ui.appId) closeApp();
+    else if (ui.screen === 'home') lockNow();
+  },
+  tile(el) { const id = el.dataset.id; if (ui.edit) openSheet({k:'icon', id}); else openApp(id); },
+  addapp() { openSheet({k:'add'}); },
+  newapp(el) { newApp(el.dataset.t); },
+  newsticker() {
+    const tmp = {};
+    cropFlow({holder:tmp, key:'url', aspect:.95, ow:800, oh:842, type:'image/png', max:1000, srcKey:null,
+      after() { addFloat({id:uid('i'), kind:'sticker', url:tmp.url, url_o:tmp.url_o, url_c:tmp.url_c, r:0, c:0, w:2, h:2}); }}, true);
+  },
+  newwidget() { const a = state.apps.find(x => x.type === 'days'); addFloat({id:uid('i'), kind:'widget', ref:a.id, r:0, c:0, w:4, h:2}); },
+  toggleedit() {
+    ui.edit = !ui.edit; if (!ui.edit) ui.sheet = null;
+    renderSheet(); renderHome(); renderLock(); if (ui.appId) renderApp(); updateBar();
+  },
+  settings() { openSheet({k:'settings'}); },
+  couple() { openSheet({k:'couple'}); },
+  exportsheet() { openSheet({k:'export'}); },
+  save,
+  wallpreset(el) { const w = el.dataset.w, i = +el.dataset.i; state[w] = {...state[w], kind:'preset', i, color:WALLS[i].ink}; dirty(); applyWalls(); renderSheet(); },
+  wallupload(el) { cropFlow(getSlot('wall:' + el.dataset.w), true); },
+  quickcolor(el) { state[el.dataset.w].color = el.dataset.v; dirty(); applyWalls(); renderSheet(); },
+  font(el) { state.theme.font = el.dataset.f; dirty(); applyTheme(); renderSheet(); },
+  lockts(el) { const v = el.dataset.v; state.lock.ts[el.dataset.k] = /^\d+$/.test(v) ? +v : v; dirty(); renderSheet(); renderLock(); },
+  lockcolorclear() { state.lock.ts.color = ''; dirty(); renderSheet(); renderLock(); },
+  clockmode(el) { state.clock.mode = el.dataset.v; dirty(); renderSheet(); refreshLive(); },
+  glyph(el) { const a = appById(ui.sheet.id); a.icon.glyph = el.dataset.g; delete a.icon.url; dirty(); renderSheet(); renderHome(); },
+  color(el) { const a = appById(ui.sheet.id); a.icon.color = el.dataset.c; delete a.icon.url; dirty(); renderSheet(); renderHome(); },
+  iconupload() { cropFlow(getSlot('icon:' + ui.sheet.id), true); },
+  iconclear() { const a = appById(ui.sheet.id); delete a.icon.url; delete a.icon.url_o; delete a.icon.url_c; dirty(); renderSheet(); renderHome(); },
+  dock(el) {
+    const a = appById(ui.sheet.id), it = state.items.find(x => x.kind === 'app' && x.ref === a.id);
+    if (el.checked && state.apps.filter(x => x.dock).length >= 4) { el.checked = false; toast('Dock 最多 4 個'); return; }
+    a.dock = el.checked;
+    if (!a.dock && it) { const f = findFree(1, 1, it); if (f) { it.r = f.r; it.c = f.c; } }
+    dirty(); renderHome();
+  },
+  openedit() { const id = ui.sheet.id; closeSheet(); openApp(id); },
+  deleteapp() {
+    if (!ui.confirmDel) { ui.confirmDel = true; renderSheet(); return; }
+    const id = ui.sheet.id; state.apps = state.apps.filter(a => a.id !== id); state.items = state.items.filter(i => i.ref !== id);
+    if (ui.appId === id) closeApp();
+    ui.sheet = null; ui.confirmDel = false; dirty(); renderSheet(); renderHome(); renderLock();
+  },
+  span(el) {
+    const it = itemById(ui.sheet.id), k = el.dataset.k, v = +el.dataset.v, old = {w:it.w, h:it.h, r:it.r, c:it.c};
+    it[k] = v; clampItem(it);
+    if (solid(it) && state.items.some(o => o !== it && solid(o) && overlap(it, o))) {
+      const f = findFree(it.w, it.h, it);
+      if (f) { it.r = f.r; it.c = f.c; } else { Object.assign(it, old); toast('空間不夠'); }
+    }
+    dirty(); renderHome(); renderSheet();
+  },
+  itemimg() { cropFlow(getSlot('sticker:' + ui.sheet.id), true); },
+  editdays() { const it = itemById(ui.sheet.id); closeSheet(); openApp(it.ref); },
+  delitem() {
+    if (!ui.confirmDel) { ui.confirmDel = true; renderSheet(); return; }
+    state.items = state.items.filter(i => i.id !== ui.sheet.id); ui.sheet = null; ui.confirmDel = false; dirty(); renderSheet(); renderHome();
+  },
+  coupleav(el) { cropFlow(getSlot('couple:' + el.dataset.s), true); },
+  coupleavclear(el) { const c = state.couple, k = 'av' + el.dataset.s; c[k] = ''; delete c[k + '_o']; delete c[k + '_c']; dirty(); renderSheet(); renderLock(); },
+  avatar() { cropFlow(getSlot('avatar:' + ui.appId), true); },
+  addrow() { appById(ui.appId).data.rows.push({k:'', v:''}); dirty(); renderApp(); },
+  delrow(el) { appById(ui.appId).data.rows.splice(+el.dataset.i, 1); dirty(); renderApp(); },
+  notecover() { cropFlow(getSlot('cover:' + ui.appId), true); },
+  notecoverclear() { const d = appById(ui.appId).data; d.cover = ''; delete d.cover_o; delete d.cover_c; dirty(); renderApp(); },
+  liststyle(el) { appById(ui.appId).data.style = el.dataset.v; dirty(); renderApp(); },
+  addlrow() { appById(ui.appId).data.items.push({t:'', s:''}); dirty(); renderApp(); },
+  dellrow(el) { appById(ui.appId).data.items.splice(+el.dataset.i, 1); dirty(); renderApp(); },
+  daysmode(el) { appById(ui.appId).data.mode = el.dataset.v; dirty(); renderApp(); renderHome(); renderLock(); },
+  daysbg() { cropFlow(getSlot('dbg:' + ui.appId), true); },
+  daysbgclear() { const d = appById(ui.appId).data; d.bg = ''; delete d.bg_o; delete d.bg_c; dirty(); renderApp(); renderHome(); },
+  adj(el) { cropFlow(getSlot(el.dataset.s), false); },
+  cropok() { cropOk(false); },
+  croporig() { cropOk(true); },
+  cropcancel() { closeCrop(); },
+  newalbum() { const d = appById(ui.appId).data, al = {id:uid('b'), name:'新相簿', photos:[]}; d.albums.push(al); ui.albumId = al.id; ui.confirmAlbum = false; dirty(); renderApp(); },
+  openalbum(el) { ui.albumId = el.dataset.id; ui.photo = null; ui.confirmAlbum = false; renderApp(); },
+  albumback() { ui.albumId = null; ui.photo = null; renderApp(); },
+  delalbum() {
+    if (!ui.confirmAlbum) { ui.confirmAlbum = true; renderApp(); return; }
+    const d = appById(ui.appId).data; d.albums = d.albums.filter(x => x.id !== ui.albumId); ui.albumId = null; ui.photo = null; ui.confirmAlbum = false; dirty(); renderApp();
+  },
+  async addphoto() {
+    const al = curAlbum(); if (!al) return; const fs = await pick('image/*', true); if (!fs.length) return;
+    toast('上傳中…'); let ok = 0;
+    for (const f of fs) {
+      if (al.photos.length >= 60) { toast('每個相簿最多 60 張'); break; }
+      const url = await upPhoto(f); if (url) { al.photos.push({url, cap:''}); ok++; }
+    }
+    if (ok) { dirty(); renderApp(); toast('已新增 ' + ok + ' 張'); }
+  },
+  photo(el) { ui.photo = +el.dataset.i; renderApp(); },
+  lbclose() { ui.photo = null; renderApp(); },
+  lbprev() { const n = curAlbum().photos.length; ui.photo = (ui.photo + n - 1) % n; renderApp(); },
+  lbnext() { const n = curAlbum().photos.length; ui.photo = (ui.photo + 1) % n; renderApp(); },
+  delphoto() { const al = curAlbum(); al.photos.splice(ui.photo, 1); if ((al.cover || 0) >= al.photos.length) al.cover = 0; ui.photo = null; dirty(); renderApp(); },
+  setcover() { const al = curAlbum(); al.cover = ui.photo; dirty(); toast('已設為相簿封面'); },
+  thumbadj() { const al = curAlbum(); cropFlow(getSlot(`thumb:${ui.appId}:${al.id}:${ui.photo}`), false); },
+  exportview: exportView,
+  copylink() { const s = state.share; copy(`${s.title}${s.desc ? '\n' + s.desc : ''}\n${s.url || '（請先在上方填入展示網頁的網址）'}`); },
+  copyiframe() { const s = state.share; copy(`<iframe src="${s.url || '你的網址'}" width="390" height="844" style="border:0;border-radius:24px;max-width:100%" loading="lazy" title="${esc(s.title)}"></iframe>`); },
+  async expjson() {
+    try { await saveFile('phone-space-backup.json', new Blob([JSON.stringify(state)], {type:'application/json'})); toast('已匯出設定檔'); } catch (e) { toast('匯出失敗'); }
+  },
+  async impjson() {
+    const f = (await pick('.json,application/json'))[0]; if (!f) return;
+    try {
+      const obj = JSON.parse(await f.text());
+      if (!obj || !Array.isArray(obj.apps) || !obj.lock || !obj.home) throw new Error('bad');
+      loadState(obj); toast('已匯入設定檔');
+    } catch (e) { toast('這不是有效的設定檔'); }
+  }
+};
+document.addEventListener('click', e => {
+  const t = e.target; if (!t.closest) return;
+  const el = t.closest('[data-act]');
+  if (!el && ui.edit && !ui.crop) {
+    const it = t.closest('#board .it');
+    if (it && !ui.dragged) openItem(it.dataset.iid);
+    return;
+  }
+  if (!el || ui.dragged) return;
+  const f = A[el.dataset.act]; if (f) f(el);
+});
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset && t.dataset.crop && ui.crop) { ui.crop.z = Number(t.value); drawCrop(); return; }
+  const el = t.closest && t.closest('[data-bind]'); if (!el) return;
+  const path = el.dataset.bind;
+  const v = el.type === 'checkbox' ? el.checked : (el.type === 'range' || el.type === 'number') ? Number(el.value) : el.value;
+  put(state, path, v); dirty();
+  if (/^(home|lock)\./.test(path)) applyWalls();
+  if (ui.sheet) { renderHome(); renderLock(); }
+  refreshLive();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') A.indicator();
+  if (e.key === 'Enter' && ui.screen === 'lock' && document.activeElement === document.body) unlock();
+});
+
+/* ---------- start ---------- */
+(async () => {
+  if (MODE === 'builder') {
+    try { const s = await idb.get('state'); if (s && Array.isArray(s.apps) && s.lock && s.home) { state = s; upgrade(); } } catch (e) { /* use the built-in sample */ }
+    ui.canEdit = true;
+  }
+  build();
+  setInterval(refreshLive, 1000);
+  if (MODE !== 'artifact') return;
+  const cl = window.claude; if (!cl || !cl.use) return;
+  const safe = n => cl.use(n).catch(() => null);
+  const [art, as, us, dl] = await Promise.all([safe('artifact'), safe('assets'), safe('user'), safe('downloads')]);
+  let ok = false;
+  try { ok = !!(us && ((await us.canEdit()) || (await us.isOwner()))); } catch (e) { ok = false; }
+  ui.artifact = art; ui.assets = as; ui.downloads = dl; ui.canEdit = !!(art && as && ok); updateBar();
+})();
+})();
+</script>
+</body></html>
